@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>萌萌小数口算大王</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #fff5f7;
+            font-family: 'ZCOOL KuaiLe', cursive, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        .cute-card {
+            background: white;
+            border: 8px solid #ffc1d1;
+            border-radius: 40px;
+            box-shadow: 0 10px 0 #ffc1d1;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+        }
+        .btn-pink {
+            background-color: #ff85a2;
+            box-shadow: 0 6px 0 #e66a8a;
+            transition: all 0.1s;
+            cursor: pointer;
+        }
+        .btn-pink:active {
+            box-shadow: 0 2px 0 #e66a8a;
+            transform: translateY(4px);
+        }
+        .math-text {
+            font-size: clamp(3rem, 12vw, 6.5rem); 
+            color: #ff6b81;
+            text-shadow: 4px 4px 0px #ffe0e6;
+            margin: 1rem 0;
+        }
+        .feedback-pop {
+            animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes pop {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        /* 针对小数输入的优化 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input:focus {
+            outline: none;
+            border-color: #ff85a2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="cute-card relative overflow-hidden">
+        <!-- 装饰小图标 -->
+        <div class="absolute top-4 left-4 text-4xl opacity-30 select-none">🌸</div>
+        <div class="absolute top-4 right-4 text-4xl opacity-30 select-none">⭐</div>
+        <div class="absolute bottom-4 left-4 text-4xl opacity-30 select-none">🍭</div>
+        <div class="absolute bottom-4 right-4 text-4xl opacity-30 select-none">🦄</div>
+
+        <div class="text-center">
+            <h1 class="text-3xl md:text-5xl mb-4 text-[#ff85a2]">✨ 萌萌小数口算王 ✨</h1>
+            
+            <div class="flex justify-around mb-6 text-xl md:text-2xl text-pink-500">
+                <div class="bg-pink-100 px-6 py-2 rounded-full">已完成: <span id="score">0</span></div>
+                <div class="bg-yellow-100 px-6 py-2 rounded-full">连胜: <span id="streak">0</span> 🔥</div>
+            </div>
+
+            <div id="question-area" class="py-4">
+                <div class="math-text leading-tight select-none" id="question-text">
+                    --. --
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center gap-4 mt-2">
+                <!-- 修改 type 为 text 以便输入小数点，同时设置 inputmode 为 decimal -->
+                <input type="text" id="answer-input" 
+                    inputmode="decimal"
+                    class="w-80 text-5xl md:text-7xl text-center border-b-8 border-pink-300 outline-none text-pink-600 bg-transparent py-2"
+                    placeholder="?.??" autocomplete="off" autofocus>
+                
+                <button id="check-btn" class="btn-pink text-white text-2xl md:text-3xl px-16 py-4 rounded-full font-bold mt-4">
+                    检查答案 (Enter)
+                </button>
+            </div>
+
+            <div id="feedback" class="mt-6 h-12 flex items-center justify-center text-2xl md:text-3xl font-bold">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentAnswer = 0;
+        let solvedCount = 0;
+        let streakCount = 0;
+
+        const encouragements = [
+            "太棒啦！小数也难不倒你！🍬",
+            "哇！精准的小天才！✨",
+            "正确！逻辑满分！👍",
+            "厉害！小仙女继续加油！🌈",
+            "数学女王就是你！👑",
+            "闪闪发光的答案！⭐"
+        ];
+
+        const tryAgainMessages = [
+            "小数点点对了吗？再算一遍吧~ 🍯",
+            "没关系，小迷糊，再检查一下位数！💪",
+            "别灰心，差一点点就对啦！🎈"
+        ];
+
+        // 辅助函数：生成指定位数的小数
+        function getRandomFloat(min, max, decimals) {
+            const str = (Math.random() * (max - min) + min).toFixed(decimals);
+            return parseFloat(str);
+        }
+
+        function generateQuestion() {
+            const isAddition = Math.random() > 0.5;
+            // 随机决定是 1 位还是 2 位小数
+            const dec1 = Math.random() > 0.5 ? 1 : 2;
+            const dec2 = Math.random() > 0.5 ? 1 : 2;
+            
+            let num1, num2;
+
+            if (isAddition) {
+                num1 = getRandomFloat(1, 50, dec1);
+                num2 = getRandomFloat(1, 40, dec2);
+                // 使用 toFixed 解决 JS 浮点计算精度问题
+                currentAnswer = parseFloat((num1 + num2).toFixed(Math.max(dec1, dec2)));
+                document.getElementById('question-text').innerText = `${num1} + ${num2}`;
+            } else {
+                num1 = getRandomFloat(10, 90, dec1);
+                num2 = getRandomFloat(1, num1 - 1, dec2);
+                currentAnswer = parseFloat((num1 - num2).toFixed(Math.max(dec1, dec2)));
+                document.getElementById('question-text').innerText = `${num1} - ${num2}`;
+            }
+            
+            const input = document.getElementById('answer-input');
+            input.value = '';
+            input.focus();
+        }
+
+        function showFeedback(isCorrect) {
+            const feedbackEl = document.getElementById('feedback');
+            feedbackEl.innerHTML = '';
+            
+            const msg = document.createElement('div');
+            msg.className = 'feedback-pop';
+            
+            if (isCorrect) {
+                solvedCount++;
+                streakCount++;
+                msg.innerText = encouragements[Math.floor(Math.random() * encouragements.length)];
+                msg.style.color = '#ff4757';
+                
+                document.getElementById('score').innerText = solvedCount;
+                document.getElementById('streak').innerText = streakCount;
+                
+                setTimeout(() => {
+                    generateQuestion();
+                    feedbackEl.innerHTML = '';
+                }, 1000);
+            } else {
+                streakCount = 0;
+                document.getElementById('streak').innerText = streakCount;
+                msg.innerText = tryAgainMessages[Math.floor(Math.random() * tryAgainMessages.length)];
+                msg.style.color = '#747d8c';
+            }
+            
+            feedbackEl.appendChild(msg);
+        }
+
+        function checkAnswer() {
+            const inputEl = document.getElementById('answer-input');
+            const userStr = inputEl.value.trim();
+            if (userStr === "") return;
+            
+            const userInput = parseFloat(userStr);
+            if (isNaN(userInput)) return;
+
+            // 比较时也进行精度校对
+            if (Math.abs(userInput - currentAnswer) < 0.0001) {
+                showFeedback(true);
+            } else {
+                showFeedback(false);
+                inputEl.select();
+            }
+        }
+
+        document.getElementById('check-btn').onclick = checkAnswer;
+        document.getElementById('answer-input').onkeydown = (e) => {
+            if (e.key === 'Enter') checkAnswer();
+        };
+
+        document.querySelector('.cute-card').onclick = () => {
+            document.getElementById('answer-input').focus();
+        };
+
+        window.onload = generateQuestion;
+    </script>
+</body>
+</html>
